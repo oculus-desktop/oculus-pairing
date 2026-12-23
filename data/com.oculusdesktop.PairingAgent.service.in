@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=com.oculusdesktop.PairingAgent
+Exec=@libexecdir@/oculus-pairing-agent
+SystemdService=oculus-pairing-agent.service

@@ -266,6 +266,83 @@ async void t_two_pairings () throws GLib.Error {
     }
 }
 
+async void t_desktop () throws GLib.Error {
+    Node deck, shed;
+    var all = pair_of_computers (out deck, out shed);
+    yield full_pairing (deck, shed);
+    var id = deck.store.pairs[0].id;
+
+    // On by default: the shed shares its desktop for the deck's address, and the reply names where to connect
+    var reply = parse_object (yield deck.engine.open_desktop (id));
+    assert_cmpint ((int) num (reply, "port"), CompareOperator.EQ, 3392);
+    assert_cmpstr (str (reply, "address"), CompareOperator.EQ, "100.64.0.2");
+    assert_cmpuint (str (reply, "password").length, CompareOperator.GE, 16);
+    assert_cmpint (shed.host.desktops.size, CompareOperator.EQ, 1);
+    assert_cmpstr (shed.host.desktops[0], CompareOperator.EQ, "alex from deck at 100.64.0.1");
+    // A password for each connection
+    var again = parse_object (yield deck.engine.open_desktop (id));
+    assert_cmpstr (str (again, "password"), CompareOperator.NE, str (reply, "password"));
+
+    // Locked, or anything else the shed refuses, comes back as the reason
+    shed.host.desktop_refusal = "This computer is locked.";
+    try {
+        yield deck.engine.open_desktop (id);
+        assert_not_reached ();
+    } catch (LinkError e) {
+        assert_true ("locked" in e.message);
+    }
+    shed.host.desktop_refusal = "";
+
+    // A computer that is not the pairing's cannot ask, even with the pairing's key
+    var third = make_node ("third", "alex@example.com", "100.64.0.3", all);
+    var body = request_body (id, "desktop", unix_now (), random_id ());
+    string? key;
+    string nonce;
+    try {
+        yield shed.engine.handle ("/v1/desktop", "POST", third.identity, body, sign (body, deck.store.pairs[0].my_sign_secret),
+                                  out key, out nonce);
+        assert_not_reached ();
+    } catch (LinkError e) {
+        assert_true (e is LinkError.REFUSED);
+    }
+    assert_cmpint (shed.host.desktops.size, CompareOperator.EQ, 2);
+
+    // The person's switch on the shed: off refuses and ends any session at once
+    var ended = shed.host.ended;
+    yield shed.engine.set_allow_desktop (shed.store.pairs[0].id, false);
+    assert_cmpint (shed.host.ended, CompareOperator.EQ, ended + 1);
+    try {
+        yield deck.engine.open_desktop (id);
+        assert_not_reached ();
+    } catch (LinkError e) {
+        assert_true ("turned off" in e.message);
+    }
+    yield shed.engine.set_allow_desktop (shed.store.pairs[0].id, true);
+    yield deck.engine.open_desktop (id);
+
+    // Unpair ends it too
+    ended = shed.host.ended;
+    yield deck.engine.unpair (id);
+    assert_cmpint (shed.host.ended, CompareOperator.GT, ended);
+}
+
+async void t_desktop_rate () throws GLib.Error {
+    Node deck, shed;
+    pair_of_computers (out deck, out shed);
+    yield full_pairing (deck, shed);
+    var id = deck.store.pairs[0].id;
+    for (var i = 0; i < 5; i++) {
+        yield deck.engine.open_desktop (id);
+    }
+    try {
+        yield deck.engine.open_desktop (id);
+        assert_not_reached ();
+    } catch (LinkError e) {
+        assert_true ("Too many" in e.message);
+    }
+    assert_cmpint (shed.host.desktops.size, CompareOperator.EQ, 5);
+}
+
 void test_ssh_lines () {
     try {
         var line = SshFiles.authorized_line ("ssh-ed25519 AAAAC3Nza comment", "0123456789abcdef");
@@ -397,6 +474,22 @@ int main (string[] args) {
         var loop = new MainLoop ();
         t_two_pairings.begin ((o, r) => {
             try { t_two_pairings.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_func ("/pairing/desktop", () => {
+        var loop = new MainLoop ();
+        t_desktop.begin ((o, r) => {
+            try { t_desktop.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_func ("/pairing/desktop-rate", () => {
+        var loop = new MainLoop ();
+        t_desktop_rate.begin ((o, r) => {
+            try { t_desktop_rate.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
             loop.quit ();
         });
         loop.run ();

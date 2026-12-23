@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Paired Computers
+Exec=gapplication launch com.oculusdesktop.PairingAgent
+Icon=network-workgroup
+NoDisplay=true
+DBusActivatable=true

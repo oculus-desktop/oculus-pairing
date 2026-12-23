@@ -5,6 +5,7 @@ namespace Pairing {
     public class RealHost : Object, Host {
         public const string REMOTE_ADMIN_GROUP = "oculus-remote-admin";
         public string family_links { get; set; default = "/var/lib/oculus-family/links.json"; }
+        public Desktop? desktop { get; set; default = null; }
 
         private unowned Posix.Passwd entry (string account) throws GLib.Error {
             unowned Posix.Passwd? found = Posix.getpwnam (account);
@@ -144,6 +145,23 @@ namespace Pairing {
                 ssh_ready = true;
             }
             yield run ({ "systemctl", "enable", "--now", "sshd.service" });
+        }
+
+        public async string open_desktop (string account, string computer, string address) throws GLib.Error {
+            if (desktop == null) {
+                throw new LinkError.FAILED ("No desktop sharing");
+            }
+            return yield desktop.open (uid_of (account), computer, address);
+        }
+
+        public async void end_desktop (string account) {
+            if (desktop != null) {
+                try {
+                    yield desktop.close (uid_of (account));
+                } catch (GLib.Error e) {
+                    debug ("%s", e.message);
+                }
+            }
         }
     }
 }

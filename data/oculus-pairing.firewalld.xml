@@ -3,4 +3,6 @@
   <short>Oculus Pairing</short>
   <description>Pairing between your own computers. The service listens on the Tailscale address only.</description>
   <port protocol="tcp" port="47633"/>
+  <!-- Open Desktop: each connection takes the paired computer's address only -->
+  <port protocol="tcp" port="3392"/>
 </service>

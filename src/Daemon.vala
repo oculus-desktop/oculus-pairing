@@ -19,6 +19,7 @@ namespace Pairing {
         private Engine engine;
         private Server server;
         private RealHost host = new RealHost ();
+        private Desktop desktop;
         private TailnetNetwork network = new TailnetNetwork ();
         private int tick = 0;
 
@@ -30,6 +31,8 @@ namespace Pairing {
             DirUtils.create_with_parents (directory, 0700);
             var store = new Store (Path.build_filename (directory, "pairs.json"));
             store.load ();
+            desktop = new Desktop (connection);
+            host.desktop = desktop;
             engine = new Engine (store, host, network);
             engine.changed.connect (() => changed ());
             engine.request_received.connect ((incoming) => {
@@ -277,9 +280,23 @@ namespace Pairing {
 
         public async void set_allow_desktop (string pair_id, bool allow, BusName sender) throws GLib.Error {
             var pair = yield own (sender, pair_id);
-            pair.allow_desktop = allow;
-            engine.store.save ();
-            changed ();
+            yield engine.set_allow_desktop (pair.id, allow);
+        }
+
+        /* What it takes to connect to the other computer's desktop, with its address */
+        public async string open_desktop (string pair_id, BusName sender) throws GLib.Error {
+            var pair = yield own (sender, pair_id);
+            return yield engine.open_desktop (pair.id);
+        }
+
+        /* A session of this computer offers itself for "Open Desktop" (each time the service starts) */
+        public async void register_agent (BusName sender) throws GLib.Error {
+            desktop.register_agent (yield caller_uid (sender), sender);
+        }
+
+        /* An off-screen desktop has been left for a while */
+        public async void desktop_ended (BusName sender) throws GLib.Error {
+            yield desktop.ended (yield caller_uid (sender));
         }
     }
 

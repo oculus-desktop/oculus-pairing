@@ -371,6 +371,11 @@ namespace Pairing {
                         throw new LinkError.REFUSED ("Not paired: unknown pairing");
                     }
                     return "{\"sudo\":\"%s\"}".printf ((yield host.sudo_state (pair.local_account)).to_text ());
+                case "/v1/desktop":
+                    if (pair == null) {
+                        throw new LinkError.REFUSED ("Not paired: unknown pairing");
+                    }
+                    return yield desktop (pair, caller);
                 case "/v1/unpair":
                     if (pair == null) {
                         throw new LinkError.REFUSED ("Not paired: unknown pairing");
@@ -379,6 +384,66 @@ namespace Pairing {
                     return "{}";
                 default:
                     throw new LinkError.INVALID ("Unknown request");
+            }
+        }
+
+        /* Opening the desktop of this account for the paired computer: only if the person allows it, only for the one
+         * connection, and not too often */
+        private Gee.HashMap<string, Gee.ArrayList<int64?>> desktop_times = new Gee.HashMap<string, Gee.ArrayList<int64?>> ();
+
+        private async string desktop (Pair pair, Peer caller) throws GLib.Error {
+            if (!pair.allow_desktop) {
+                throw new LinkError.REFUSED (dgettext (null, "Open Desktop is turned off on that computer."));
+            }
+            var why = host.ineligible (pair.local_account);
+            if (why != "") {
+                throw new LinkError.REFUSED (why);
+            }
+            var times = desktop_times[pair.id] ?? new Gee.ArrayList<int64?> ();
+            var now = unix_now ();
+            for (var i = times.size - 1; i >= 0; i--) {
+                if (times[i] < now - 60) {
+                    times.remove_at (i);
+                }
+            }
+            if (times.size >= 5) {
+                throw new LinkError.REFUSED (dgettext (null, "Too many tries. Wait a minute."));
+            }
+            times.add (now);
+            desktop_times[pair.id] = times;
+            message ("Open Desktop for %s requested by %s (%s)", pair.local_account, pair.peer_name, caller.ip);
+            return yield host.open_desktop (pair.local_account, pair.peer_name, caller.ip);
+        }
+
+        /* On the computer that asks: what is needed to connect to the other one's desktop, with its address */
+        public async string open_desktop (string pair_id) throws GLib.Error {
+            var pair = store.find (pair_id);
+            if (pair == null) {
+                throw new LinkError.REFUSED ("Not paired");
+            }
+            var net = yield network.state ();
+            var who = net.peer (pair.peer_id);
+            if (who == null || !who.online) {
+                throw new LinkError.UNREACHABLE (dgettext (null, "That computer is not on."));
+            }
+            var reply = yield network.call (who.ip, pair.id, pair.my_sign_secret, pair.peer_sign_key, "desktop");
+            reply.set_string_member ("address", who.ip);
+            var node = new Json.Node (Json.NodeType.OBJECT);
+            node.set_object (reply);
+            return to_json (node);
+        }
+
+        /* The person's switch for this pairing: turning it off ends any session at once */
+        public async void set_allow_desktop (string pair_id, bool allow) throws GLib.Error {
+            var pair = store.find (pair_id);
+            if (pair == null) {
+                return;
+            }
+            pair.allow_desktop = allow;
+            store.save ();
+            changed ();
+            if (!allow) {
+                yield host.end_desktop (pair.local_account);
             }
         }
 
@@ -538,6 +603,7 @@ namespace Pairing {
                 warning ("Could not clean up for %s: %s", pair.id, e.message);
             }
             store.pairs.remove (pair);
+            host.end_desktop.begin (pair.local_account);
             try {
                 store.save ();
             } catch (GLib.Error e) {

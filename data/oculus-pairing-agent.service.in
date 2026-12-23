@@ -1,0 +1,12 @@
+[Unit]
+Description=Paired computers: requests and Open Desktop
+PartOf=gnome-session-initialized.target
+After=gnome-session-initialized.target
+
+[Service]
+Type=dbus
+BusName=com.oculusdesktop.PairingAgent
+ExecStart=@libexecdir@/oculus-pairing-agent
+
+[Install]
+WantedBy=gnome-session-initialized.target

@@ -17,5 +17,9 @@ namespace Pairing {
         public abstract async Sudo.State sudo_state (string account);
         /* Starts sshd's socket, so that the other computer can sign in */
         public abstract async void enable_ssh () throws GLib.Error;
+        /* Shares the account's desktop with `address` for one connection: port, username, password, fingerprint as JSON */
+        public abstract async string open_desktop (string account, string computer, string address) throws GLib.Error;
+        /* Ends any sharing of the account's desktop at once */
+        public abstract async void end_desktop (string account);
     }
 }

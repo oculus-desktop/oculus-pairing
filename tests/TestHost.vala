@@ -8,6 +8,9 @@ namespace Pairing {
         public Sudo.State sudo = Sudo.State.NO;
         public Gee.ArrayList<string> refused = new Gee.ArrayList<string> ();
         public int ssh_enabled = 0;
+        public Gee.ArrayList<string> desktops = new Gee.ArrayList<string> ();
+        public int ended = 0;
+        public string desktop_refusal = "";
 
         public TestHost (string root, string keys_name) {
             Object (root: root);
@@ -58,6 +61,18 @@ namespace Pairing {
 
         public async void enable_ssh () throws GLib.Error {
             ssh_enabled++;
+        }
+
+        public async string open_desktop (string account, string computer, string address) throws GLib.Error {
+            if (desktop_refusal != "") {
+                throw new LinkError.REFUSED (desktop_refusal);
+            }
+            desktops.add ("%s from %s at %s".printf (account, computer, address));
+            return "{\"port\":3392,\"username\":\"paired\",\"password\":\"%s\",\"fingerprint\":\"AA:BB\"}".printf (random_id ());
+        }
+
+        public async void end_desktop (string account) {
+            ended++;
         }
     }
 }

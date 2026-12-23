@@ -9,3 +9,9 @@ install_data('com.oculusdesktop.PairingD1.conf', install_dir: datadir / 'dbus-1'
 install_data('com.oculusdesktop.pairing.policy', install_dir: datadir / 'polkit-1' / 'actions')
 install_data('oculus-pairing.firewalld.xml', rename: 'oculus-pairing.xml',
              install_dir: prefix / 'lib' / 'firewalld' / 'services')
+configure_file(input: 'oculus-pairing-agent.service.in', output: 'oculus-pairing-agent.service', configuration: unit,
+               install_dir: prefix / 'lib' / 'systemd' / 'user')
+configure_file(input: 'com.oculusdesktop.PairingAgent.service.in', output: 'com.oculusdesktop.PairingAgent.service',
+               configuration: unit, install_dir: datadir / 'dbus-1' / 'services')
+configure_file(input: 'com.oculusdesktop.PairingAgent.desktop.in', output: 'com.oculusdesktop.PairingAgent.desktop',
+               copy: true, install_dir: datadir / 'applications')
