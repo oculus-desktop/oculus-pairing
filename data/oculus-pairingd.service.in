@@ -1,0 +1,17 @@
+[Unit]
+Description=Pairing between your own computers
+Wants=network.target
+After=network.target tailscaled.service
+
+[Service]
+Type=dbus
+BusName=com.oculusdesktop.PairingD1
+ExecStart=@libexecdir@/oculus-pairingd
+StateDirectory=oculus-pairing
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=5
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

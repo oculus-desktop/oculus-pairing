@@ -1,0 +1,11 @@
+unit = configuration_data()
+unit.set('libexecdir', libexecdir)
+
+configure_file(input: 'oculus-pairingd.service.in', output: 'oculus-pairingd.service', configuration: unit,
+               install_dir: prefix / 'lib' / 'systemd' / 'system')
+configure_file(input: 'com.oculusdesktop.PairingD1.service.in', output: 'com.oculusdesktop.PairingD1.service',
+               configuration: unit, install_dir: datadir / 'dbus-1' / 'system-services')
+install_data('com.oculusdesktop.PairingD1.conf', install_dir: datadir / 'dbus-1' / 'system.d')
+install_data('com.oculusdesktop.pairing.policy', install_dir: datadir / 'polkit-1' / 'actions')
+install_data('oculus-pairing.firewalld.xml', rename: 'oculus-pairing.xml',
+             install_dir: prefix / 'lib' / 'firewalld' / 'services')

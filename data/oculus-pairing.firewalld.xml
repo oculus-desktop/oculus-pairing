@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>Oculus Pairing</short>
+  <description>Pairing between your own computers. The service listens on the Tailscale address only.</description>
+  <port protocol="tcp" port="47633"/>
+</service>
