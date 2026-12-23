@@ -17,10 +17,12 @@ namespace Pairing {
             var output = new UnixOutputStream (1, false);
             var pending = 2;
             var upstream = connection.output_stream;
-            upstream.splice_async.begin (input, OutputStreamSpliceFlags.CLOSE_TARGET,
+            upstream.splice_async.begin (input, OutputStreamSpliceFlags.NONE,
                                          Priority.DEFAULT, null, (obj, res) => {
                 try {
                     upstream.splice_async.end (res);
+                    // Nothing more to send, but the service may still be answering: a half-close
+                    connection.socket.shutdown (false, true);
                 } catch (GLib.Error e) {
                     status = 1;
                 }

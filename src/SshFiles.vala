@@ -138,24 +138,32 @@ namespace Pairing.SshFiles {
         return kept.str;
     }
 
+    /* Rewrites a file that is already there, keeping whose it is. Run as root, so a plain write would hand the
+     * account's own authorized_keys or ssh config to root, and ssh and sshd refuse files that are not the account's. */
+    private void rewrite (string path, string text) throws GLib.Error {
+        Posix.Stat info;
+        var have = Posix.stat (path, out info) == 0;
+        FileUtils.set_contents_full (path, text, -1, FileSetContentsFlags.CONSISTENT, 0600);
+        if (have) {
+            Posix.chown (path, info.st_uid, info.st_gid);
+        }
+    }
+
     /* Everything written for the pairing: the key pair, the line, the host keys and the name */
     public void remove (string home, string link) {
         try {
             var auth = Path.build_filename (home, ".ssh", "authorized_keys");
             if (FileUtils.test (auth, FileTest.EXISTS)) {
-                FileUtils.set_contents_full (auth, drop_lines (read (auth), link), -1,
-                                             FileSetContentsFlags.CONSISTENT, 0600);
+                rewrite (auth, drop_lines (read (auth), link));
             }
             var alias_file = Path.build_filename (pair_dir (home), link + ".alias");
             var alias = read (alias_file).strip ();
             if (alias != "") {
                 var known = known_hosts_path (home);
-                FileUtils.set_contents_full (known, drop_lines (read (known), alias), -1,
-                                             FileSetContentsFlags.CONSISTENT, 0600);
+                rewrite (known, drop_lines (read (known), alias));
             }
             if (FileUtils.test (config_path (home), FileTest.EXISTS)) {
-                FileUtils.set_contents_full (config_path (home), drop_blocks (read (config_path (home)), link), -1,
-                                             FileSetContentsFlags.CONSISTENT, 0600);
+                rewrite (config_path (home), drop_blocks (read (config_path (home)), link));
             }
         } catch (GLib.Error e) {
             warning ("Could not clean up SSH for %s: %s", link, e.message);
