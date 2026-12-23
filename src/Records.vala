@@ -83,6 +83,10 @@ namespace Pairing {
         public string peer_user { get; set; default = ""; }
         public string sign_secret { get; set; default = ""; }
         public string peer_sign_key { get; set; default = ""; }
+        /* To seal the notice for a relay to hold */
+        public string my_box_secret { get; set; default = ""; }
+        public string peer_box_key { get; set; default = ""; }
+        public bool deposited { get; set; default = false; }
         public int64 expires { get; set; default = 0; }
     }
 
@@ -125,7 +129,9 @@ namespace Pairing {
                     farewells.add (new Farewell () {
                         link = str (object, "link"), peer_id = str (object, "peer-id"),
                         peer_user = str (object, "peer-user"), sign_secret = str (object, "sign-secret"),
-                        peer_sign_key = str (object, "peer-sign-key"), expires = num (object, "expires")
+                        peer_sign_key = str (object, "peer-sign-key"), expires = num (object, "expires"),
+                        my_box_secret = str (object, "my-box-secret"), peer_box_key = str (object, "peer-box-key"),
+                        deposited = object.has_member ("deposited") && object.get_boolean_member ("deposited")
                     });
                 }
             }
@@ -147,6 +153,9 @@ namespace Pairing {
                 builder.set_member_name ("peer-user").add_string_value (farewell.peer_user);
                 builder.set_member_name ("sign-secret").add_string_value (farewell.sign_secret);
                 builder.set_member_name ("peer-sign-key").add_string_value (farewell.peer_sign_key);
+                builder.set_member_name ("my-box-secret").add_string_value (farewell.my_box_secret);
+                builder.set_member_name ("peer-box-key").add_string_value (farewell.peer_box_key);
+                builder.set_member_name ("deposited").add_boolean_value (farewell.deposited);
                 builder.set_member_name ("expires").add_int_value (farewell.expires);
                 builder.end_object ();
             }

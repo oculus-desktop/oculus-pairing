@@ -12,6 +12,8 @@ class Node : Object {
     public bool online = true;
     public Gee.ArrayList<Node> all;
     public string dir;
+    /* A computer that holds messages for the others, as Family's relay does */
+    public Mailbox? relay_box = null;
 }
 
 class WireNetwork : Object, Network {
@@ -41,6 +43,31 @@ class WireNetwork : Object, Network {
             }
         }
         throw new LinkError.UNREACHABLE ("Could not reach that computer");
+    }
+
+    public async string[] relays (NetState net) throws GLib.Error {
+        string[] found = {};
+        foreach (var node in me.all) {
+            if (node != me && node.relay_box != null && node.online) {
+                found += node.identity.ip;
+            }
+        }
+        return found;
+    }
+
+    public async void deposit (string relay, string body) throws GLib.Error {
+        var node = target (relay);
+        node.relay_box.put (Envelope.read (parse_object (body), unix_now ()), me.identity.id, unix_now ());
+    }
+
+    public async Json.Object collect (string relay) throws GLib.Error {
+        var node = target (relay);
+        node.relay_box.expire (unix_now ());
+        return parse_object (node.relay_box.collect (me.identity.id));
+    }
+
+    public async void acknowledge (string relay, string[] ids) throws GLib.Error {
+        target (relay).relay_box.acknowledge (me.identity.id, ids);
     }
 
     public async Json.Object post (string address, string method, string body) throws GLib.Error {

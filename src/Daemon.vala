@@ -63,6 +63,7 @@ namespace Pairing {
                 }
             }
             yield engine.send_farewells ();
+            yield engine.collect ();
             if (tick++ % 10 == 0) {
                 foreach (var pair in engine.store.pairs.to_array ()) {
                     try {

@@ -343,6 +343,59 @@ async void t_desktop_rate () throws GLib.Error {
     assert_cmpint (shed.host.desktops.size, CompareOperator.EQ, 5);
 }
 
+async void t_relayed_unpair () throws GLib.Error {
+    Node deck, shed;
+    var all = pair_of_computers (out deck, out shed);
+    var relay = make_node ("nas", "alex@example.com", "100.64.0.9", all);
+    relay.relay_box = new Mailbox (Path.build_filename (relay.dir, "mail.json"));
+    yield full_pairing (deck, shed);
+    var id = deck.store.pairs[0].id;
+
+    // The shed is off when the deck unpairs: the notice is left with the relay
+    shed.online = false;
+    yield deck.engine.unpair (id);
+    assert_cmpint (deck.store.pairs.size, CompareOperator.EQ, 0);
+    assert_cmpint (deck.store.farewells.size, CompareOperator.EQ, 1);
+    assert_true (deck.store.farewells[0].deposited);
+    assert_cmpint (relay.relay_box.size, CompareOperator.EQ, 1);
+    assert_cmpint (shed.store.pairs.size, CompareOperator.EQ, 1);
+
+    // It comes on, and takes what is held for it before the deck has been able to say anything
+    shed.online = true;
+    yield shed.engine.collect ();
+    assert_cmpint (shed.store.pairs.size, CompareOperator.EQ, 0);
+    assert_cmpint (relay.relay_box.size, CompareOperator.EQ, 0);
+    assert_false (FileUtils.test (Path.build_filename (shed.host.home_of ("alex"), ".ssh", "oculus-pair", id), FileTest.EXISTS));
+}
+
+async void t_relayed_forgery () throws GLib.Error {
+    Node deck, shed;
+    var all = pair_of_computers (out deck, out shed);
+    var relay = make_node ("nas", "alex@example.com", "100.64.0.9", all);
+    relay.relay_box = new Mailbox (Path.build_filename (relay.dir, "mail.json"));
+    yield full_pairing (deck, shed);
+    var id = deck.store.pairs[0].id;
+
+    // Someone who holds the relay's mail cannot end the pairing: not sealed with the pairing's keys
+    var stranger = KeyPair.sealing ();
+    var stolen = Envelope.seal ("{\"body\":\"x\",\"signature\":\"y\"}", "n-shed", id,
+                               shed.store.pairs[0].my_box_public, stranger.secret_key, unix_now ());
+    relay.relay_box.put (stolen, "n-nas", unix_now ());
+    yield shed.engine.collect ();
+    assert_cmpint (shed.store.pairs.size, CompareOperator.EQ, 1);
+    // Sealed by the right computer but not signed by it
+    var inner = request_body (id, "unpair", unix_now (), random_id ());
+    var other = KeyPair.signing ();
+    var builder = new Json.Builder ();
+    builder.begin_object ().set_member_name ("body").add_string_value (inner)
+        .set_member_name ("signature").add_string_value (sign (inner, other.secret_key)).end_object ();
+    var sealed_wrong = Envelope.seal (to_json (builder.get_root ()), "n-shed", id, shed.store.pairs[0].my_box_public,
+                                      deck.store.pairs[0].my_box_secret, unix_now ());
+    relay.relay_box.put (sealed_wrong, "n-deck", unix_now ());
+    yield shed.engine.collect ();
+    assert_cmpint (shed.store.pairs.size, CompareOperator.EQ, 1);
+}
+
 void test_ssh_lines () {
     try {
         var line = SshFiles.authorized_line ("ssh-ed25519 AAAAC3Nza comment", "0123456789abcdef");
@@ -490,6 +543,22 @@ int main (string[] args) {
         var loop = new MainLoop ();
         t_desktop_rate.begin ((o, r) => {
             try { t_desktop_rate.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_func ("/pairing/relayed-unpair", () => {
+        var loop = new MainLoop ();
+        t_relayed_unpair.begin ((o, r) => {
+            try { t_relayed_unpair.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_func ("/pairing/relayed-forgery", () => {
+        var loop = new MainLoop ();
+        t_relayed_forgery.begin ((o, r) => {
+            try { t_relayed_forgery.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
             loop.quit ();
         });
         loop.run ();

@@ -587,6 +587,7 @@ namespace Pairing {
             var farewell = new Farewell () {
                 link = pair.id, peer_id = pair.peer_id, peer_user = pair.peer_user,
                 sign_secret = pair.my_sign_secret, peer_sign_key = pair.peer_sign_key,
+                my_box_secret = pair.my_box_secret, peer_box_key = pair.peer_box_key,
                 expires = unix_now () + Store.FAREWELL_LIFETIME
             };
             drop (pair);
@@ -624,6 +625,7 @@ namespace Pairing {
                 return;
             }
             var done = new Gee.ArrayList<Farewell> ();
+            var changed_farewell = false;
             foreach (var farewell in store.farewells) {
                 if (farewell.expires <= unix_now ()) {
                     done.add (farewell);
@@ -631,6 +633,10 @@ namespace Pairing {
                 }
                 var who = net.peer (farewell.peer_id);
                 if (who == null || !who.online) {
+                    // A relay holds the notice until it is on, so it learns even if this computer is off by then
+                    if (!farewell.deposited && yield deposit_farewell (farewell, net)) {
+                        changed_farewell = true;
+                    }
                     continue;
                 }
                 try {
@@ -645,7 +651,7 @@ namespace Pairing {
                     debug ("Could not tell %s: %s", who.name, e.message);
                 }
             }
-            if (done.size > 0) {
+            if (done.size > 0 || changed_farewell) {
                 store.farewells.remove_all (done);
                 try {
                     store.save ();
@@ -653,6 +659,92 @@ namespace Pairing {
                     warning ("Could not save: %s", e.message);
                 }
             }
+        }
+
+        /* Seals the signed notice for the other computer and leaves it with the relays. Only the other computer can
+         * read it, and only a notice signed with the pairing's key is acted on. */
+        private async bool deposit_farewell (Farewell farewell, NetState net) {
+            if (farewell.my_box_secret == "" || farewell.peer_box_key == "") {
+                return false;
+            }
+            string[] relays;
+            try {
+                relays = yield network.relays (net);
+            } catch (GLib.Error e) {
+                return false;
+            }
+            var body = request_body (farewell.link, "unpair", unix_now (), random_id ());
+            var builder = new Json.Builder ();
+            builder.begin_object ();
+            builder.set_member_name ("body").add_string_value (body);
+            builder.set_member_name ("signature").add_string_value (sign (body, farewell.sign_secret));
+            builder.end_object ();
+            var deposited = false;
+            try {
+                var envelope = Envelope.seal (to_json (builder.get_root ()), farewell.peer_id, farewell.link,
+                                              farewell.peer_box_key, farewell.my_box_secret, unix_now ());
+                foreach (var relay in relays) {
+                    try {
+                        yield network.deposit (relay, envelope.to_text ());
+                        deposited = true;
+                    } catch (GLib.Error e) {
+                        debug ("Relay %s: %s", relay, e.message);
+                    }
+                }
+            } catch (GLib.Error e) {
+                warning ("Could not seal the notice: %s", e.message);
+            }
+            farewell.deposited = deposited;
+            return deposited;
+        }
+
+        /* Takes what relays held for this computer: notices that a pairing was ended while it was off */
+        public async void collect () {
+            if (store.pairs.size == 0) {
+                return;
+            }
+            try {
+                var net = yield network.state ();
+                foreach (var relay in yield network.relays (net)) {
+                    try {
+                        var reply = yield network.collect (relay);
+                        string[] ids = {};
+                        foreach (var element in reply.get_array_member ("messages").get_elements ()) {
+                            try {
+                                var envelope = Envelope.read (element.get_object (), unix_now ());
+                                ids += envelope.id;
+                                receive_notice (envelope);
+                            } catch (GLib.Error e) {
+                                debug ("Skipped a message: %s", e.message);
+                            }
+                        }
+                        if (ids.length > 0) {
+                            yield network.acknowledge (relay, ids);
+                        }
+                    } catch (GLib.Error e) {
+                        debug ("Relay %s: %s", relay, e.message);
+                    }
+                }
+            } catch (GLib.Error e) {
+                debug ("Nothing collected: %s", e.message);
+            }
+        }
+
+        private void receive_notice (Envelope envelope) throws GLib.Error {
+            var pair = store.find (envelope.link);
+            if (pair == null) {
+                return;
+            }
+            var payload = parse_object (envelope.open (pair.peer_box_key, pair.my_box_secret));
+            var body = str (payload, "body");
+            if (!verify (body, str (payload, "signature"), pair.peer_sign_key)) {
+                throw new LinkError.REFUSED ("Not signed by the other computer");
+            }
+            var request = parse_object (body);
+            if (str (request, "link") != pair.id || str (request, "method") != "unpair") {
+                throw new LinkError.REFUSED ("Not a notice that the pairing has ended");
+            }
+            drop (pair);
         }
     }
 }
