@@ -13,13 +13,16 @@ namespace Pairing {
     public class Pairing1 : Object {
         private Channels channels;
         private Services services;
+        private AppPolicy policy;
+        private DBusConnection? session = null;
         private Daemon? daemon = null;
         private HashTable<string, bool> known = new HashTable<string, bool> (str_hash, str_equal);
 
         /* A paired computer has come on, gone off, or been paired or unpaired. `peer` is its id. */
         public signal void peer_changed (string peer);
 
-        public Pairing1 (Channels channels, Services services) {
+        public Pairing1 (Channels channels, Services services, AppPolicy policy) {
+            this.policy = policy;
             this.channels = channels;
             this.services = services;
         }
@@ -56,6 +59,7 @@ namespace Pairing {
                 known.foreach ((id, online) => {
                     if (!now.contains (id)) {
                         channels.close (alias_of.lookup (id) ?? "");
+                        policy.forget_peer (id);
                         peer_changed (id);
                     }
                 });
@@ -110,9 +114,15 @@ namespace Pairing {
 
         /* A Unix socket on this computer that leads to `service` on `peer`. Connections made to it are made again
          * for each use, so it stays valid while the pairing does. */
-        public async string open_channel (string peer, string service) throws GLib.Error {
-            var state = yield state ();
-            foreach (var element in state.get_array_member ("pairs").get_elements ()) {
+        public async string open_channel (string peer, string service, BusName sender) throws GLib.Error {
+            var app = yield caller_app (sender);
+            if (!policy.allows (peer, app)) {
+                policy.asked (peer, app);
+                peer_changed (peer);
+                throw new IOError.PERMISSION_DENIED (dgettext (null, "%s may not use that computer. Allow it in Settings, under Paired Computers."), app);
+            }
+            var current = yield state ();
+            foreach (var element in current.get_array_member ("pairs").get_elements ()) {
                 var pair = element.get_object ();
                 if (pair.get_string_member ("id") == peer) {
                     if (!pair.get_boolean_member ("online")) {
@@ -122,6 +132,34 @@ namespace Pairing {
                 }
             }
             throw new IOError.NOT_FOUND (dgettext (null, "That is not one of your paired computers."));
+        }
+
+        private async string caller_app (BusName sender) throws GLib.Error {
+            var bus = yield Bus.get (BusType.SESSION);
+            var reply = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                        "GetConnectionUnixProcessID", new Variant ("(s)", sender), new VariantType ("(u)"),
+                                        DBusCallFlags.NONE, -1);
+            uint pid;
+            reply.get ("(u)", out pid);
+            return app_of_process ((int) pid);
+        }
+
+        /* Settings only: which apps have asked to use `peer` and whether each may. An app cannot change this. */
+        public async string apps (string peer, BusName sender) throws GLib.Error {
+            if ((yield caller_app (sender)) != "") {
+                throw new IOError.PERMISSION_DENIED ("Not for apps");
+            }
+            return policy.to_json_for (peer);
+        }
+
+        public async void set_app (string peer, string app, bool allowed, BusName sender) throws GLib.Error {
+            if ((yield caller_app (sender)) != "") {
+                throw new IOError.PERMISSION_DENIED ("Not for apps");
+            }
+            policy.set_allowed (peer, app, allowed);
+            if (!allowed) {
+                channels.close_all ();
+            }
         }
     }
 }

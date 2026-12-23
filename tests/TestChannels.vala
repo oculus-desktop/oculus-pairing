@@ -127,10 +127,40 @@ async void serve (SocketConnection connection) {
     }
 }
 
+void test_policy () throws GLib.Error {
+    var dir = temp_dir ();
+    var path = Path.build_filename (dir, "apps.json");
+    var policy = new AppPolicy (path);
+    // A program of the system is trusted; an app from Flatpak is not until allowed
+    assert_true (policy.allows ("p1", ""));
+    assert_false (policy.allows ("p1", "org.example.Chat"));
+    policy.asked ("p1", "org.example.Chat");
+    assert_false (policy.allows ("p1", "org.example.Chat"));
+    assert_true ("org.example.Chat" in policy.to_json_for ("p1"));
+    assert_true ("\"allowed\":false" in policy.to_json_for ("p1"));
+    policy.set_allowed ("p1", "org.example.Chat", true);
+    assert_true (policy.allows ("p1", "org.example.Chat"));
+    // Only for that computer
+    assert_false (policy.allows ("p2", "org.example.Chat"));
+    // Kept
+    var again = new AppPolicy (path);
+    assert_true (again.allows ("p1", "org.example.Chat"));
+    // Asking again does not undo a yes
+    again.asked ("p1", "org.example.Chat");
+    assert_true (again.allows ("p1", "org.example.Chat"));
+    again.set_allowed ("p1", "org.example.Chat", false);
+    assert_false (again.allows ("p1", "org.example.Chat"));
+    again.forget_peer ("p1");
+    assert_cmpstr (again.to_json_for ("p1"), CompareOperator.EQ, "[]");
+}
+
 int main (string[] args) {
     Test.init (ref args);
     Test.add_func ("/channels/services", () => {
         try { test_services (); } catch (GLib.Error e) { error ("%s", e.message); }
+    });
+    Test.add_func ("/channels/policy", () => {
+        try { test_policy (); } catch (GLib.Error e) { error ("%s", e.message); }
     });
     Test.add_func ("/channels/channel", () => {
         try { test_channel (); } catch (GLib.Error e) { error ("%s", e.message); }

@@ -1,6 +1,6 @@
 # What the tests exercise without a daemon
 core_files = files('Ports.vala', 'Records.vala', 'SshFiles.vala', 'Sudo.vala', 'Host.vala', 'Network.vala', 'Engine.vala')
-channel_files = files('Services.vala', 'Channels.vala')
+channel_files = files('Services.vala', 'Channels.vala', 'AppPolicy.vala')
 
 executable(
     'oculus-pairingd',
@@ -13,7 +13,7 @@ executable(
 
 executable(
     'oculus-pairing-agent',
-    'Agent.vala', 'Viewer.vala', 'Ports.vala', 'Pairing1.vala', 'Channels.vala', 'Services.vala',
+    'Agent.vala', 'Viewer.vala', 'Ports.vala', 'Pairing1.vala', 'Channels.vala', 'Services.vala', 'AppPolicy.vala',
     dependencies: [
         dependency('glib-2.0'), dependency('gio-2.0'), dependency('gio-unix-2.0'), dependency('json-glib-1.0'),
         valac.find_library('posix'), core_deps[-1],

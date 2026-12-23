@@ -38,7 +38,8 @@ namespace Pairing {
             add_action (disconnect);
 
             channels = new Channels (Path.build_filename (Environment.get_user_runtime_dir (), "oculus-pairing", "channels"));
-            service = new Pairing1 (channels, new Services ());
+            service = new Pairing1 (channels, new Services (),
+                                  new AppPolicy (Path.build_filename (Environment.get_user_config_dir (), "oculus-pairing", "apps.json")));
             Bus.own_name (BusType.SESSION, "com.oculusdesktop.Pairing1", BusNameOwnerFlags.NONE, (connection) => {
                 try {
                     connection.register_object ("/com/oculusdesktop/Pairing1", service);
