@@ -14,6 +14,8 @@ namespace Pairing {
     public class Agent : Application {
         private System? proxy = null;
         private Viewer viewer;
+        private Channels channels;
+        private Pairing1 service;
 
         public Agent () {
             Object (application_id: "com.oculusdesktop.PairingAgent", flags: ApplicationFlags.IS_SERVICE);
@@ -35,6 +37,16 @@ namespace Pairing {
             disconnect.activate.connect (() => viewer.stop_all ());
             add_action (disconnect);
 
+            channels = new Channels (Path.build_filename (Environment.get_user_runtime_dir (), "oculus-pairing", "channels"));
+            service = new Pairing1 (channels, new Services ());
+            Bus.own_name (BusType.SESSION, "com.oculusdesktop.Pairing1", BusNameOwnerFlags.NONE, (connection) => {
+                try {
+                    connection.register_object ("/com/oculusdesktop/Pairing1", service);
+                } catch (GLib.Error e) {
+                    warning ("Could not offer Pairing1: %s", e.message);
+                }
+            }, null, null);
+            service.compare.begin ();
             viewer = new Viewer (this);
             viewer.abandoned.connect (() => end_desktop.begin ());
             offer_desktop.begin ();
@@ -46,6 +58,7 @@ namespace Pairing {
 
         public override void shutdown () {
             viewer.stop_all ();
+            channels.close_all ();
             base.shutdown ();
         }
 

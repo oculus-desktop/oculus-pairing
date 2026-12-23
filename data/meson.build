@@ -15,3 +15,6 @@ configure_file(input: 'com.oculusdesktop.PairingAgent.service.in', output: 'com.
                configuration: unit, install_dir: datadir / 'dbus-1' / 'services')
 configure_file(input: 'com.oculusdesktop.PairingAgent.desktop.in', output: 'com.oculusdesktop.PairingAgent.desktop',
                copy: true, install_dir: datadir / 'applications')
+configure_file(input: 'com.oculusdesktop.Pairing1.service.in', output: 'com.oculusdesktop.Pairing1.service',
+               configuration: unit, install_dir: datadir / 'dbus-1' / 'services')
+install_data('services.d/oculus-models.conf', install_dir: datadir / 'oculus-pairing' / 'services.d')

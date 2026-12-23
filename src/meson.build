@@ -1,5 +1,6 @@
 # What the tests exercise without a daemon
 core_files = files('Ports.vala', 'Records.vala', 'SshFiles.vala', 'Sudo.vala', 'Host.vala', 'Network.vala', 'Engine.vala')
+channel_files = files('Services.vala', 'Channels.vala')
 
 executable(
     'oculus-pairingd',
@@ -12,7 +13,7 @@ executable(
 
 executable(
     'oculus-pairing-agent',
-    'Agent.vala', 'Viewer.vala', 'Ports.vala',
+    'Agent.vala', 'Viewer.vala', 'Ports.vala', 'Pairing1.vala', 'Channels.vala', 'Services.vala',
     dependencies: [
         dependency('glib-2.0'), dependency('gio-2.0'), dependency('gio-unix-2.0'), dependency('json-glib-1.0'),
         valac.find_library('posix'), core_deps[-1],
@@ -20,4 +21,12 @@ executable(
     vala_args: ['--vapidir', meson.project_source_root() / 'vapi', '--pkg', 'config'],
     install: true,
     install_dir: libexecdir
+)
+
+bridge_exe = executable(
+    'oculus-pairing-bridge',
+    'Bridge.vala', 'Services.vala',
+    dependencies: core_deps + [dependency('gio-unix-2.0')],
+    install: true,
+    install_dir: get_option('bindir')
 )
