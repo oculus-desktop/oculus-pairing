@@ -396,6 +396,30 @@ async void t_relayed_forgery () throws GLib.Error {
     assert_cmpint (shed.store.pairs.size, CompareOperator.EQ, 1);
 }
 
+async void t_service_call () throws GLib.Error {
+    Node deck, shed;
+    pair_of_computers (out deck, out shed);
+    yield full_pairing (deck, shed);
+    var id = deck.store.pairs[0].id;
+    var reply = parse_object (yield deck.engine.call_service (id, "test-service", "{\"hello\":1}"));
+    assert_cmpint (shed.host.service_calls.size, CompareOperator.EQ, 1);
+    assert_cmpstr (shed.host.service_calls[0], CompareOperator.EQ, "alex/deck/{\"hello\":1}");
+    assert_true (reply.has_member ("echo"));
+    try {
+        yield deck.engine.call_service (id, "other", "{}");
+        assert_not_reached ();
+    } catch (LinkError e) {
+        assert_true ("Nothing on that computer" in e.message);
+    }
+    shed.online = false;
+    try {
+        yield deck.engine.call_service (id, "test-service", "{}");
+        assert_not_reached ();
+    } catch (LinkError e) {
+        assert_true (e is LinkError.UNREACHABLE);
+    }
+}
+
 void test_ssh_lines () {
     try {
         var line = SshFiles.authorized_line ("ssh-ed25519 AAAAC3Nza comment", "0123456789abcdef");
@@ -559,6 +583,14 @@ int main (string[] args) {
         var loop = new MainLoop ();
         t_relayed_forgery.begin ((o, r) => {
             try { t_relayed_forgery.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_func ("/pairing/service-call", () => {
+        var loop = new MainLoop ();
+        t_service_call.begin ((o, r) => {
+            try { t_service_call.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
             loop.quit ();
         });
         loop.run ();

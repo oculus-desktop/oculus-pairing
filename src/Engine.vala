@@ -371,6 +371,12 @@ namespace Pairing {
                         throw new LinkError.REFUSED ("Not paired: unknown pairing");
                     }
                     return "{\"sudo\":\"%s\"}".printf ((yield host.sudo_state (pair.local_account)).to_text ());
+                case "/v1/service":
+                    if (pair == null) {
+                        throw new LinkError.REFUSED ("Not paired: unknown pairing");
+                    }
+                    return yield host.call_service (str (args, "service"), pair.local_account, pair.peer_name,
+                                                    str (args, "payload"));
                 case "/v1/desktop":
                     if (pair == null) {
                         throw new LinkError.REFUSED ("Not paired: unknown pairing");
@@ -428,6 +434,27 @@ namespace Pairing {
             }
             var reply = yield network.call (who.ip, pair.id, pair.my_sign_secret, pair.peer_sign_key, "desktop");
             reply.set_string_member ("address", who.ip);
+            var node = new Json.Node (Json.NodeType.OBJECT);
+            node.set_object (reply);
+            return to_json (node);
+        }
+
+        /* A request to a program on the other computer that registered for `service`. Both ends are the same person's
+         * accounts, so what the program there does is its own business, but only the paired computer can ask. */
+        public async string call_service (string pair_id, string service, string payload) throws GLib.Error {
+            var pair = store.find (pair_id);
+            if (pair == null) {
+                throw new LinkError.REFUSED ("Not paired");
+            }
+            var net = yield network.state ();
+            var who = net.peer (pair.peer_id);
+            if (who == null || !who.online) {
+                throw new LinkError.UNREACHABLE (dgettext (null, "That computer is not on."));
+            }
+            var args = new Json.Object ();
+            args.set_string_member ("service", service);
+            args.set_string_member ("payload", payload);
+            var reply = yield network.call (who.ip, pair.id, pair.my_sign_secret, pair.peer_sign_key, "service", args);
             var node = new Json.Node (Json.NodeType.OBJECT);
             node.set_object (reply);
             return to_json (node);

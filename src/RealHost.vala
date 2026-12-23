@@ -163,5 +163,29 @@ namespace Pairing {
                 }
             }
         }
+
+        public const string HANDLERS = "/usr/share/oculus-pairing/handlers.d";
+
+        /* handlers.d/<service>.conf: [Handler] BusName= ObjectPath= Interface=; the program has Handle (account,
+         * peer, payload) -> reply on the system bus, and decides for itself what to do */
+        public async string call_service (string service, string account, string peer_name, string payload) throws GLib.Error {
+            if (!Services.valid_name (service)) {
+                throw new LinkError.INVALID ("Not a service");
+            }
+            var file = new KeyFile ();
+            try {
+                file.load_from_file (Path.build_filename (HANDLERS, service + ".conf"), KeyFileFlags.NONE);
+            } catch (GLib.Error e) {
+                throw new LinkError.REFUSED ("Nothing on that computer takes %s", service);
+            }
+            var bus = yield Bus.get (BusType.SYSTEM);
+            var reply = yield bus.call (file.get_string ("Handler", "BusName"), file.get_string ("Handler", "ObjectPath"),
+                                        file.get_string ("Handler", "Interface"), "Handle",
+                                        new Variant ("(sss)", account, peer_name, payload), new VariantType ("(s)"),
+                                        DBusCallFlags.NONE, 30000);
+            string text;
+            reply.get ("(s)", out text);
+            return text;
+        }
     }
 }

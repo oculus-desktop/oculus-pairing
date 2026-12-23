@@ -273,6 +273,25 @@ namespace Pairing {
             return yield engine.reach (pair.id);
         }
 
+        /* A request to a program on the other computer (handlers.d there). For programs of the same account. */
+        public async string call_peer (string pair_id, string service, string payload, BusName sender) throws GLib.Error {
+            var pair = yield own (sender, pair_id);
+            return yield engine.call_service (pair.id, service, payload);
+        }
+
+        /* Same, for a system service acting for an account (Family's daemon, for a parent). Root only. */
+        public async string call_peer_for (string account, string pair_id, string service, string payload,
+                                           BusName sender) throws GLib.Error {
+            if ((yield caller_uid (sender)) != 0) {
+                throw new LinkError.REFUSED (_("Permission was not granted."));
+            }
+            var pair = engine.store.find (pair_id);
+            if (pair == null || pair.local_account != account) {
+                throw new LinkError.REFUSED (_("That is not one of your paired computers."));
+            }
+            return yield engine.call_service (pair.id, service, payload);
+        }
+
         /* What the other computer says this account may do with sudo there: "none", "password" or "passwordless" */
         public async string get_peer_sudo (string pair_id, BusName sender) throws GLib.Error {
             var pair = yield own (sender, pair_id);

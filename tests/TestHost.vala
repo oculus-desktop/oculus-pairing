@@ -74,5 +74,15 @@ namespace Pairing {
         public async void end_desktop (string account) {
             ended++;
         }
+
+        public Gee.ArrayList<string> service_calls = new Gee.ArrayList<string> ();
+
+        public async string call_service (string service, string account, string peer_name, string payload) throws GLib.Error {
+            if (service != "test-service") {
+                throw new LinkError.REFUSED ("Nothing on that computer takes %s", service);
+            }
+            service_calls.add ("%s/%s/%s".printf (account, peer_name, payload));
+            return "{\"echo\":%s}".printf (payload);
+        }
     }
 }

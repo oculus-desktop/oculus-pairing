@@ -3,6 +3,9 @@ namespace Pairing {
     using OculusLink;
 
     public interface Host : Object {
+        /* Hands a request from a paired computer to the program that registered for `service` (handlers.d), on behalf
+         * of `account`. Returns its reply, a JSON object. */
+        public abstract async string call_service (string service, string account, string peer_name, string payload) throws GLib.Error;
         public abstract string home_of (string account) throws GLib.Error;
         public abstract int uid_of (string account) throws GLib.Error;
         public abstract int gid_of (string account) throws GLib.Error;
