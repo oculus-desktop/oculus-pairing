@@ -6,7 +6,7 @@ and is the thing apps use to reach "my other computer".
 
 - `oculus-pairingd` (root, system bus `com.oculusdesktop.PairingD1`): the handshake, the SSH files, `sudo` detection,
   unpair. Listens on port 47633 on the Tailscale address only.
-- `oculus-link` (subproject): signing, replay guard, sealed envelopes, `tailscale` calls, HTTP client, shared with
+- `oculus-link` (a library, its own package): signing, replay guard, sealed envelopes, `tailscale` calls, HTTP client, shared with
   oculus-family.
 - `oculus-settings-pairing`: the Settings page.
 

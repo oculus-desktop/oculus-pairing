@@ -19,9 +19,6 @@ add_project_arguments(
 )
 
 valac = meson.get_compiler('vala')
-link = subproject('oculus-link')
-link_vapidirs = link.get_variable('oculuslink_vapidir')
-add_project_arguments('--vapidir', link_vapidirs[0], '--vapidir', link_vapidirs[1], '--pkg', 'oculus-link-1', language: 'vala')
 
 core_deps = [
     dependency('glib-2.0', version: '>=2.74'),
@@ -30,9 +27,10 @@ core_deps = [
     dependency('gee-0.8'),
     dependency('libsoup-3.0'),
     meson.get_compiler('c').find_library('sodium', has_headers: 'sodium.h'),
-    valac.find_library('oculus-sodium', dirs: link_vapidirs[1], has_headers: []),
+    valac.find_library('oculus-sodium', has_headers: []),
     valac.find_library('posix'),
-    link.get_variable('oculuslink_dep'),
+    # Signing, envelopes and the HTTP client, shared with oculus-family
+    dependency('oculus-link-1'),
 ]
 
 subdir('data')
