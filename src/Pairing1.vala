@@ -3,7 +3,7 @@
  * that leads to the named service. */
 namespace Pairing {
     [DBus (name = "com.oculusdesktop.PairingD1")]
-    private interface Daemon : Object {
+    private interface PairingService : Object {
         public signal void changed ();
         public abstract async string get_state () throws GLib.Error;
         public abstract async bool reach (string pair_id) throws GLib.Error;
@@ -15,7 +15,7 @@ namespace Pairing {
         private Services services;
         private AppPolicy policy;
         private DBusConnection? session = null;
-        private Daemon? daemon = null;
+        private PairingService? daemon = null;
         private HashTable<string, bool> known = new HashTable<string, bool> (str_hash, str_equal);
 
         /* A paired computer has come on, gone off, or been paired or unpaired. `peer` is its id. */
@@ -27,9 +27,9 @@ namespace Pairing {
             this.services = services;
         }
 
-        private async Daemon connect () throws GLib.Error {
+        private async PairingService connect () throws GLib.Error {
             if (daemon == null) {
-                var proxy = yield Bus.get_proxy<Daemon> (BusType.SYSTEM, "com.oculusdesktop.PairingD1",
+                var proxy = yield Bus.get_proxy<PairingService> (BusType.SYSTEM, "com.oculusdesktop.PairingD1",
                                                          "/com/oculusdesktop/PairingD1");
                 proxy.changed.connect (() => compare.begin ());
                 daemon = proxy;

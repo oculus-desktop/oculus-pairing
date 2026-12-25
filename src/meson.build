@@ -4,7 +4,7 @@ channel_files = files('Services.vala', 'Channels.vala', 'AppPolicy.vala')
 
 executable(
     'oculus-pairingd',
-    core_files, 'Services.vala', 'Desktop.vala', 'RealHost.vala', 'Server.vala', 'Daemon.vala',
+    core_files, 'Services.vala', 'Desktop.vala', 'RealHost.vala', 'Server.vala', 'Daemon.vala', 'DaemonMain.vala',
     dependencies: core_deps + [dependency('gio-unix-2.0'), dependency('polkit-gobject-1')],
     vala_args: ['--vapidir', meson.project_source_root() / 'vapi', '--pkg', 'config'],
     install: true,
