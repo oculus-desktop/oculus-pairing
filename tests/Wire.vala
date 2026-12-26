@@ -103,7 +103,30 @@ class WireNetwork : Object, Network {
     }
 }
 
+void remove_tree (string path) {
+    if (FileUtils.test (path, FileTest.IS_DIR) && !FileUtils.test (path, FileTest.IS_SYMLINK)) {
+        try {
+            var dir = Dir.open (path);
+            unowned string? name;
+            while ((name = dir.read_name ()) != null) {
+                remove_tree (Path.build_filename (path, name));
+            }
+        } catch (FileError e) {
+            error ("%s", e.message);
+        }
+    }
+    assert_cmpint (FileUtils.remove (path), CompareOperator.EQ, 0);
+}
+
+// The folder of the case that is running, which its computers live in
+string? case_folder = null;
+
 string scratch () {
+    if (case_folder != null) {
+        var folder = DirUtils.mkdtemp (Path.build_filename (case_folder, "computer-XXXXXX"));
+        assert_nonnull (folder);
+        return folder;
+    }
     try {
         return DirUtils.make_tmp ("pairing-XXXXXX");
     } catch (FileError e) {

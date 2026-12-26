@@ -3,12 +3,40 @@
  * except the network: listener -> subprocess -> oculus-pairing-bridge -> the service's socket. */
 using Pairing;
 
-string temp_dir () {
+void remove_tree (string path) {
+    if (FileUtils.test (path, FileTest.IS_DIR) && !FileUtils.test (path, FileTest.IS_SYMLINK)) {
+        try {
+            var dir = Dir.open (path);
+            unowned string? name;
+            while ((name = dir.read_name ()) != null) {
+                remove_tree (Path.build_filename (path, name));
+            }
+        } catch (FileError e) {
+            error ("%s", e.message);
+        }
+    }
+    assert_cmpint (FileUtils.remove (path), CompareOperator.EQ, 0);
+}
+
+// The folder of the case that is running
+string case_folder;
+
+void set_up (void* fixture) {
     try {
-        return DirUtils.make_tmp ("pairing-channels-XXXXXX");
+        case_folder = DirUtils.make_tmp ("pairing-channels-XXXXXX");
     } catch (FileError e) {
         error ("%s", e.message);
     }
+}
+
+void tear_down (void* fixture) {
+    remove_tree (case_folder);
+}
+
+string temp_dir () {
+    var folder = DirUtils.mkdtemp (Path.build_filename (case_folder, "XXXXXX"));
+    assert_nonnull (folder);
+    return folder;
 }
 
 void test_services () throws GLib.Error {
@@ -156,14 +184,16 @@ void test_policy () throws GLib.Error {
 
 int main (string[] args) {
     Test.init (ref args);
-    Test.add_func ("/channels/services", () => {
+    var suite = new TestSuite ("channels");
+    suite.add (new TestCase ("services", set_up, (fixture) => {
         try { test_services (); } catch (GLib.Error e) { error ("%s", e.message); }
-    });
-    Test.add_func ("/channels/policy", () => {
+    }, tear_down));
+    suite.add (new TestCase ("policy", set_up, (fixture) => {
         try { test_policy (); } catch (GLib.Error e) { error ("%s", e.message); }
-    });
-    Test.add_func ("/channels/channel", () => {
+    }, tear_down));
+    suite.add (new TestCase ("channel", set_up, (fixture) => {
         try { test_channel (); } catch (GLib.Error e) { error ("%s", e.message); }
-    });
+    }, tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
     return Test.run ();
 }

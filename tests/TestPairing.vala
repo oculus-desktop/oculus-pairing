@@ -478,122 +478,165 @@ void test_aliases () {
     assert_cmpstr (store.alias_for ("kit", "Shed", "abcd1234"), CompareOperator.EQ, "shed");
 }
 
+void set_up (void* fixture) {
+    try {
+        case_folder = DirUtils.make_tmp ("pairing-XXXXXX");
+    } catch (FileError e) {
+        error ("%s", e.message);
+    }
+}
+
+void tear_down (void* fixture) {
+    remove_tree (case_folder);
+    case_folder = null;
+}
+
+void case_handshake (void* fixture) {
+    var loop = new MainLoop ();
+    t_handshake.begin ((o, r) => {
+        try { t_handshake.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_wrong_number (void* fixture) {
+    var loop = new MainLoop ();
+    t_wrong_number.begin ((o, r) => {
+        try { t_wrong_number.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_other_user (void* fixture) {
+    var loop = new MainLoop ();
+    t_other_user.begin ((o, r) => {
+        try { t_other_user.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_replay (void* fixture) {
+    var loop = new MainLoop ();
+    t_replay.begin ((o, r) => {
+        try { t_replay.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_unpair_peer_off (void* fixture) {
+    var loop = new MainLoop ();
+    t_unpair_peer_off.begin ((o, r) => {
+        try { t_unpair_peer_off.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_unpair_dropped_silently (void* fixture) {
+    var loop = new MainLoop ();
+    t_unpair_dropped_silently.begin ((o, r) => {
+        try { t_unpair_dropped_silently.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_sudo (void* fixture) {
+    var loop = new MainLoop ();
+    t_sudo.begin ((o, r) => {
+        try { t_sudo.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_ineligible (void* fixture) {
+    var loop = new MainLoop ();
+    t_ineligible.begin ((o, r) => {
+        try { t_ineligible.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_two_pairings (void* fixture) {
+    var loop = new MainLoop ();
+    t_two_pairings.begin ((o, r) => {
+        try { t_two_pairings.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_desktop (void* fixture) {
+    var loop = new MainLoop ();
+    t_desktop.begin ((o, r) => {
+        try { t_desktop.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_desktop_rate (void* fixture) {
+    var loop = new MainLoop ();
+    t_desktop_rate.begin ((o, r) => {
+        try { t_desktop_rate.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_relayed_unpair (void* fixture) {
+    var loop = new MainLoop ();
+    t_relayed_unpair.begin ((o, r) => {
+        try { t_relayed_unpair.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_relayed_forgery (void* fixture) {
+    var loop = new MainLoop ();
+    t_relayed_forgery.begin ((o, r) => {
+        try { t_relayed_forgery.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
+void case_service_call (void* fixture) {
+    var loop = new MainLoop ();
+    t_service_call.begin ((o, r) => {
+        try { t_service_call.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
 int main (string[] args) {
     Test.init (ref args);
     Test.add_func ("/pairing/ssh-lines", test_ssh_lines);
     Test.add_func ("/pairing/sudo-parse", test_sudo_parse);
     Test.add_func ("/pairing/aliases", test_aliases);
-    Test.add_func ("/pairing/handshake", () => {
-        var loop = new MainLoop ();
-        t_handshake.begin ((o, r) => {
-            try { t_handshake.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/wrong-number", () => {
-        var loop = new MainLoop ();
-        t_wrong_number.begin ((o, r) => {
-            try { t_wrong_number.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/other-user", () => {
-        var loop = new MainLoop ();
-        t_other_user.begin ((o, r) => {
-            try { t_other_user.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/replay", () => {
-        var loop = new MainLoop ();
-        t_replay.begin ((o, r) => {
-            try { t_replay.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/unpair-peer-off", () => {
-        var loop = new MainLoop ();
-        t_unpair_peer_off.begin ((o, r) => {
-            try { t_unpair_peer_off.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/unpair-dropped", () => {
-        var loop = new MainLoop ();
-        t_unpair_dropped_silently.begin ((o, r) => {
-            try { t_unpair_dropped_silently.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/sudo", () => {
-        var loop = new MainLoop ();
-        t_sudo.begin ((o, r) => {
-            try { t_sudo.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/ineligible", () => {
-        var loop = new MainLoop ();
-        t_ineligible.begin ((o, r) => {
-            try { t_ineligible.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/two-pairings", () => {
-        var loop = new MainLoop ();
-        t_two_pairings.begin ((o, r) => {
-            try { t_two_pairings.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/desktop", () => {
-        var loop = new MainLoop ();
-        t_desktop.begin ((o, r) => {
-            try { t_desktop.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/desktop-rate", () => {
-        var loop = new MainLoop ();
-        t_desktop_rate.begin ((o, r) => {
-            try { t_desktop_rate.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/relayed-unpair", () => {
-        var loop = new MainLoop ();
-        t_relayed_unpair.begin ((o, r) => {
-            try { t_relayed_unpair.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/relayed-forgery", () => {
-        var loop = new MainLoop ();
-        t_relayed_forgery.begin ((o, r) => {
-            try { t_relayed_forgery.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
-    Test.add_func ("/pairing/service-call", () => {
-        var loop = new MainLoop ();
-        t_service_call.begin ((o, r) => {
-            try { t_service_call.end (r); } catch (GLib.Error e) { error ("%s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
-    });
+    var suite = new TestSuite ("pairing");
+    suite.add (new TestCase ("handshake", set_up, case_handshake, tear_down));
+    suite.add (new TestCase ("wrong-number", set_up, case_wrong_number, tear_down));
+    suite.add (new TestCase ("other-user", set_up, case_other_user, tear_down));
+    suite.add (new TestCase ("replay", set_up, case_replay, tear_down));
+    suite.add (new TestCase ("unpair-peer-off", set_up, case_unpair_peer_off, tear_down));
+    suite.add (new TestCase ("unpair-dropped", set_up, case_unpair_dropped_silently, tear_down));
+    suite.add (new TestCase ("sudo", set_up, case_sudo, tear_down));
+    suite.add (new TestCase ("ineligible", set_up, case_ineligible, tear_down));
+    suite.add (new TestCase ("two-pairings", set_up, case_two_pairings, tear_down));
+    suite.add (new TestCase ("desktop", set_up, case_desktop, tear_down));
+    suite.add (new TestCase ("desktop-rate", set_up, case_desktop_rate, tear_down));
+    suite.add (new TestCase ("relayed-unpair", set_up, case_relayed_unpair, tear_down));
+    suite.add (new TestCase ("relayed-forgery", set_up, case_relayed_forgery, tear_down));
+    suite.add (new TestCase ("service-call", set_up, case_service_call, tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
     return Test.run ();
 }

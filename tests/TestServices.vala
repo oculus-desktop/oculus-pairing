@@ -176,6 +176,21 @@ private void own (string name) {
     }
 }
 
+private void remove_tree (string path) {
+    if (FileUtils.test (path, FileTest.IS_DIR) && !FileUtils.test (path, FileTest.IS_SYMLINK)) {
+        try {
+            var dir = Dir.open (path);
+            unowned string? name;
+            while ((name = dir.read_name ()) != null) {
+                remove_tree (Path.build_filename (path, name));
+            }
+        } catch (FileError e) {
+            error ("%s", e.message);
+        }
+    }
+    assert_cmpint (FileUtils.remove (path), CompareOperator.EQ, 0);
+}
+
 private void set_up (void* fixture) {
     try {
         root = DirUtils.make_tmp ("pairing-services-XXXXXX");
@@ -203,6 +218,7 @@ private void tear_down (void* fixture) {
     }
     system_side = null;
     caller = null;
+    remove_tree (root);
 }
 
 /* A call made while this same loop serves it */
@@ -608,8 +624,9 @@ private void script (string directory, string name, string body) {
 int main (string[] args) {
     Test.init (ref args);
     assert_cmpint (Sodium.init (), CompareOperator.GE, 0);
+    string bin;
     try {
-        var bin = DirUtils.make_tmp ("pairing-bin-XXXXXX");
+        bin = DirUtils.make_tmp ("pairing-bin-XXXXXX");
         script (bin, "tailscale", TAILSCALE);
         Environment.set_variable ("TEST_CALLER", Path.build_filename (bin, "caller"), true);
         Environment.set_variable ("PATH", bin + ":" + Environment.get_variable ("PATH"), true);
@@ -618,6 +635,7 @@ int main (string[] args) {
     }
     /* The bus is a program of its own, which a package build need not have */
     if (Environment.find_program_in_path ("dbus-daemon") == null) {
+        remove_tree (bin);
         return 77;
     }
     test_bus = new TestDBus (TestDBusFlags.NONE);
@@ -631,5 +649,6 @@ int main (string[] args) {
     TestSuite.get_root ().add_suite ((owned) suite);
     var result = Test.run ();
     test_bus.stop ();
+    remove_tree (bin);
     return result;
 }
